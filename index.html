@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serato → SIAE Borderò</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+  :root {
+    --bg:#0a0a0f; --surface:#12121a; --surface2:#1c1c28;
+    --accent:#e8f542; --accent2:#42f5c8; --text:#f0f0f0;
+    --muted:#666680; --border:#2a2a3a; --red:#f54242; --green:#42f5a0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;min-height:100vh;display:flex;flex-direction:column;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(232,245,66,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(232,245,66,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+  .container{max-width:1100px;margin:0 auto;padding:36px 24px;position:relative;z-index:1;}
+
+  header{margin-bottom:32px;}
+  .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(232,245,66,.1);border:1px solid rgba(232,245,66,.3);color:var(--accent);font-size:10px;letter-spacing:.15em;padding:5px 12px;text-transform:uppercase;margin-bottom:14px;}
+  .badge::before{content:'';width:6px;height:6px;background:var(--accent);border-radius:50%;animation:blink 1.5s ease infinite;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+  h1{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(24px,4vw,42px);line-height:1.05;letter-spacing:-.02em;}
+  h1 .arrow{color:var(--accent);font-style:italic;}
+  h1 .siae{color:var(--accent2);}
+  .subtitle{margin-top:8px;color:var(--muted);font-size:12px;line-height:1.7;max-width:600px;}
+
+  .steps{display:flex;border:1px solid var(--border);margin-bottom:24px;}
+  .step{flex:1;padding:11px 14px;border-right:1px solid var(--border);background:var(--surface);transition:background .2s;}
+  .step:last-child{border-right:none;}
+  .step-num{font-size:10px;color:var(--muted);letter-spacing:.1em;margin-bottom:3px;}
+  .step-label{font-size:11px;font-family:'Syne',sans-serif;font-weight:600;line-height:1.3;}
+  .step.active .step-num{color:var(--accent);}
+  .step.active{background:rgba(232,245,66,.04);}
+
+  .dropzone{border:2px dashed var(--border);background:var(--surface);padding:44px 32px;text-align:center;cursor:pointer;transition:all .2s;position:relative;margin-bottom:16px;}
+  .dropzone:hover,.dropzone.drag-over{border-color:var(--accent);background:rgba(232,245,66,.04);}
+  .dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .dz-icon{width:42px;height:42px;margin:0 auto 12px;opacity:.5;}
+  .dz-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:600;margin-bottom:5px;}
+  .dz-sub{font-size:11px;color:var(--muted);line-height:1.7;}
+  .dz-sub strong{color:var(--accent);}
+
+  .card{background:var(--surface);border:1px solid var(--border);padding:18px 20px;margin-bottom:14px;display:none;}
+  .card.visible{display:block;}
+  .card-title{font-family:'Syne',sans-serif;font-size:11px;font-weight:600;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:10px;}
+  .card-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+  .mapping-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+  .mapping-field label{display:block;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;}
+  .mapping-field label span{color:var(--red);}
+  select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:7px 10px;font-family:'Space Mono',monospace;font-size:11px;outline:none;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23666680' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
+  select:focus{border-color:var(--accent);}
+
+  .warn{background:rgba(245,66,66,.07);border:1px solid rgba(245,66,66,.25);padding:9px 14px;font-size:11px;color:#f58a8a;margin-bottom:12px;display:none;line-height:1.6;}
+  .warn.on{display:block;}
+
+  .toolbar{display:none;align-items:center;gap:8px;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-bottom:none;flex-wrap:wrap;}
+  .toolbar.on{display:flex;}
+  .tl{display:flex;gap:8px;flex:1;flex-wrap:wrap;align-items:center;}
+  .tr2{display:flex;gap:8px;align-items:center;}
+  .badge2{background:rgba(66,245,200,.1);border:1px solid rgba(66,245,200,.3);color:var(--accent2);font-size:10px;padding:4px 10px;}
+
+  .btn{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.04em;padding:7px 14px;border:none;cursor:pointer;text-transform:uppercase;transition:all .15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+  .btn:disabled{opacity:.35;cursor:not-allowed;}
+  .b-sec{background:transparent;color:var(--muted);border:1px solid var(--border);}
+  .b-sec:not(:disabled):hover{color:var(--text);border-color:var(--muted);}
+  .b-ai{background:rgba(66,245,200,.1);color:var(--accent2);border:1px solid rgba(66,245,200,.3);font-weight:700;}
+  .b-ai:not(:disabled):hover{background:rgba(66,245,200,.2);}
+  .b-dl{background:var(--accent);color:#0a0a0f;font-weight:700;font-size:13px;padding:12px 28px;}
+  .b-dl:not(:disabled):hover{background:#f5ff66;transform:translateY(-1px);box-shadow:0 6px 22px rgba(232,245,66,.28);}
+
+  .prog-wrap{display:none;height:3px;background:var(--border);border-left:1px solid var(--border);border-right:1px solid var(--border);}
+  .prog-wrap.on{display:block;}
+  .prog-bar{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .4s ease;width:0%;}
+  .ai-status{display:none;align-items:center;gap:10px;padding:7px 14px;background:rgba(66,245,200,.05);border:1px solid rgba(66,245,200,.2);border-top:none;font-size:11px;color:var(--accent2);}
+  .ai-status.on{display:flex;}
+  .ai-dot{width:7px;height:7px;background:var(--accent2);border-radius:50%;animation:blink .8s ease infinite;flex-shrink:0;}
+
+  .tbl-wrap{overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--border);}
+  table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;}
+  thead th{position:sticky;top:0;background:#14141e;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-size:10px;padding:9px 8px;text-align:left;font-family:'Syne',sans-serif;z-index:2;border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;}
+  th.c-num{width:34px;}
+  th.c-titolo{width:26%;}
+  th.c-autore{width:22%;}
+  th.c-comp{width:22%;}
+  th.c-perf{width:22%;}
+  th.c-act{width:28px;text-align:center;}
+
+  tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .1s;}
+  tbody tr:hover{background:rgba(255,255,255,.025);}
+  td{padding:4px 6px;vertical-align:middle;overflow:hidden;}
+  td.c-num{color:var(--muted);font-size:10px;text-align:center;}
+  td.c-act{text-align:center;padding:3px;}
+
+  .ci{width:100%;background:transparent;border:1px solid transparent;color:var(--text);padding:3px 5px;font-family:'Space Mono',monospace;font-size:11px;outline:none;transition:border-color .15s,background .15s;}
+  .ci:focus{border-color:var(--accent);background:rgba(232,245,66,.05);}
+  .ci::placeholder{color:var(--muted);font-style:italic;}
+  .ci.suggested{color:var(--accent2);}
+
+  .ab{width:24px;height:24px;border:1px solid rgba(66,245,200,.2);color:rgba(66,245,200,.45);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;padding:0;}
+  .ab:hover{border-color:var(--accent2);color:var(--accent2);background:rgba(66,245,200,.08);}
+  .ab.spin svg{animation:spin .7s linear infinite;}
+  .ab.ok{border-color:rgba(66,200,66,.4);color:var(--green);}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .gb{width:24px;height:24px;border:1px solid rgba(255,255,255,.1);color:var(--muted);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;padding:0;}
+  .gb:hover{border-color:#4285F4;color:#4285F4;}
+
+  .rb{background:none;border:none;cursor:pointer;display:flex;align-items:center;padding:2px;transition:color .15s;}
+  .del-btn{color:rgba(245,66,66,.3);width:22px;height:22px;}
+  .del-btn:hover{color:var(--red);}
+
+  .bottom{display:none;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center;}
+  .bottom.on{display:flex;}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:32px;}
+  .ib{background:var(--surface);border:1px solid var(--border);padding:16px;}
+  .ib-title{font-family:'Syne',sans-serif;font-size:11px;font-weight:600;color:var(--accent2);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;}
+  .ib p,.ib li{font-size:11px;color:var(--muted);line-height:1.7;}
+  .ib li{margin-left:14px;margin-bottom:2px;}
+  .ib li::marker{color:var(--accent);}
+  code{background:var(--surface2);color:var(--accent);padding:1px 5px;font-size:10px;border:1px solid var(--border);}
+
+  .legend{display:flex;gap:16px;align-items:center;font-size:10px;color:var(--muted);}
+  .leg-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;}
+
+  .toast{position:fixed;bottom:22px;right:22px;background:var(--accent);color:#0a0a0f;font-family:'Space Mono',monospace;font-size:12px;font-weight:700;padding:11px 16px;transform:translateY(80px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:100;display:flex;align-items:center;gap:8px;}
+  .toast.show{transform:translateY(0);opacity:1;}
+
+  @media(max-width:700px){
+    .mapping-grid{grid-template-columns:1fr 1fr;}
+    .steps{flex-direction:column;}
+    .step{border-right:none;border-bottom:1px solid var(--border);}
+    .info-grid{grid-template-columns:1fr;}
+  }
+  footer{margin-top:auto;padding:18px;text-align:center;font-size:10px;color:#1e1e2e;position:relative;z-index:1;}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">DJ Tool · SIAE Borderò · Serato</div>
+    <h1>Serato <span class="arrow">→</span> <span class="siae">SIAE</span></h1>
+    <p class="subtitle">Importa la history di Serato DJ, cerca Autore/Compositore online, modifica le celle, esporta nel formato ufficiale SIAE (<code>Titolo, Autore, Compositore, Performer, Durata</code>).</p>
+  </header>
+
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-num">01 —</div><div class="step-label">Carica history .csv</div></div>
+    <div class="step" id="step2"><div class="step-num">02 —</div><div class="step-label">Mappa colonne</div></div>
+    <div class="step" id="step3"><div class="step-num">03 —</div><div class="step-label">Verifica &amp; correggi</div></div>
+    <div class="step" id="step4"><div class="step-num">04 —</div><div class="step-label">Esporta CSV SIAE</div></div>
+  </div>
+
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept=".csv,.txt">
+    <svg class="dz-icon" viewBox="0 0 48 48" fill="none">
+      <rect x="4" y="8" width="40" height="32" rx="2" stroke="#e8f542" stroke-width="1.5"/>
+      <path d="M4 16h40" stroke="#e8f542" stroke-width="1.5"/>
+      <path d="M14 24h20M14 30h14" stroke="#666680" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="36" cy="34" r="8" fill="#0a0a0f" stroke="#42f5c8" stroke-width="1.5"/>
+      <path d="M36 30v8M32 34h8" stroke="#42f5c8" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <div class="dz-title">Trascina il file .csv di Serato</div>
+    <div class="dz-sub">oppure clicca per selezionarlo<br>
+      <strong>History → sessione → Export → .csv</strong>
+    </div>
+  </div>
+
+  <div class="card" id="mappingCard">
+    <div class="card-title">Associa colonne Serato → campi SIAE</div>
+    <div class="mapping-grid">
+      <div class="mapping-field"><label>Titolo <span>*</span></label><select id="mapTitle"></select></div>
+      <div class="mapping-field"><label>Autore (testo)</label><select id="mapAutore"></select></div>
+      <div class="mapping-field"><label>Compositore (musica)</label><select id="mapCompositore"></select></div>
+      <div class="mapping-field"><label>Performer <span>*</span></label><select id="mapPerformer"></select></div>
+    </div>
+  </div>
+
+  <div class="warn" id="warn">
+    ⚠ Autore/Compositore mancanti per molte tracce. Usa <strong>Cerca tutti</strong> per suggerirli automaticamente.
+  </div>
+  <div class="warn" id="warnEmpty" style="background:rgba(245,66,66,.13);border-color:rgba(245,66,66,.5);color:#ff9999;"></div>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tl">
+      <button class="btn b-ai" id="searchAllBtn" disabled>
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><circle cx="5.5" cy="5.5" r="4" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 8.5L11 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Cerca tutti
+      </button>
+      <button class="btn b-sec" id="stopBtn" style="display:none">■ Stop</button>
+      <div class="legend">
+        <span><span class="leg-dot" style="background:var(--accent2)"></span>suggerito</span>
+        <span><span class="leg-dot" style="background:var(--text)"></span>modificato manualmente</span>
+      </div>
+    </div>
+    <div class="tr2">
+      <div class="badge2" id="trackBadge">0 tracce</div>
+      <button class="btn b-sec" id="resetBtn">↺ Ricomincia</button>
+    </div>
+  </div>
+
+  <div class="prog-wrap" id="progWrap"><div class="prog-bar" id="progBar"></div></div>
+  <div class="ai-status" id="aiStatus"><div class="ai-dot"></div><span id="aiStatusTxt">Ricerca…</span></div>
+
+  <div class="tbl-wrap" id="tblWrap" style="display:none">
+    <table>
+      <thead>
+        <tr>
+          <th class="c-num">#</th>
+          <th class="c-titolo">Titolo</th>
+          <th class="c-autore">Autore</th>
+          <th class="c-comp">Compositore</th>
+          <th class="c-perf">Performer</th>
+          <th class="c-act" title="Cerca online">🔍</th>
+          <th class="c-act" title="Google">G</th>
+          <th class="c-act"></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="bottom" id="bottom">
+    <button class="btn b-dl" id="dlBtn" disabled>
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Scarica CSV per SIAE
+    </button>
+    <button class="btn b-sec" id="addBtn">+ Aggiungi brano</button>
+  </div>
+
+  <div class="info-grid">
+    <div class="ib">
+      <div class="ib-title">Come esportare da Serato</div>
+      <ol>
+        <li>Apri Serato DJ → pannello <strong>History</strong> (in alto)</li>
+        <li>Seleziona la sessione della serata</li>
+        <li>Clicca <strong>Export</strong> → salva come <code>.csv</code></li>
+      </ol>
+    </div>
+    <div class="ib">
+      <div class="ib-title">Ricerca Autore/Compositore</div>
+      <p>Usa <strong>Cerca tutti</strong> o 🔍 per interrogare MusicBrainz. Se non trova dati specifici, suggerisce il Performer (corretto per musica dance/elettronica). Il pulsante <strong>G</strong> apre Google precompilato per verifica manuale.</p>
+    </div>
+    <div class="ib">
+      <div class="ib-title">Autore vs Compositore (SIAE)</div>
+      <p><strong>Autore</strong> = chi ha scritto il testo. <strong>Compositore</strong> = chi ha composto la musica. Per musica elettronica/dance spesso coincidono con il Performer. Puoi scrivere lo stesso nome in entrambi i campi.</p>
+    </div>
+    <div class="ib">
+      <div class="ib-title">Formato CSV output</div>
+      <p>Colonne: <code>Titolo, Autore, Compositore, Performer, Durata</code> — identico al template ufficiale SIAE. La colonna Durata è presente ma vuota.</p>
+    </div>
+  </div>
+</div>
+
+<footer style="margin-top:auto;padding:24px 24px 16px;text-align:center;position:relative;z-index:1;border-top:1px solid #1a1a28;">
+  <div style="font-size:11px;color:#666680;margin-bottom:10px;letter-spacing:.05em;">Tool creato da <strong style="color:#a0a0c0;">Semi</strong> per uso personale.</div>
+  <div style="font-size:10px;color:#3a3a52;max-width:720px;margin:0 auto;line-height:1.7;">
+    <strong style="color:#4a4a6a;">Disclaimer legale —</strong> Questo strumento è fornito esclusivamente come ausilio tecnico per la compilazione dei borderò SIAE. L'autore declina ogni responsabilità in merito alla correttezza, completezza, veridicità o conformità dei dati inseriti e dei file generati. La verifica dell'accuratezza delle informazioni (titoli, autori, compositori, performer) e la corretta compilazione del programma musicale rimangono a carico esclusivo dell'utente, in conformità con la normativa vigente sul diritto d'autore. L'utilizzo di questo tool non sostituisce in alcun modo la diligenza richiesta dalla legge nella dichiarazione delle opere eseguite.
+  </div>
+</footer>
+<div class="toast" id="toast"><svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M2 6.5l3.5 3.5L11 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="toastMsg">OK</span></div>
+
+<script>
+let tracks = [], rawRows = [], cols = [], uid = 0, stopReq = false;
+
+const $ = id => document.getElementById(id);
+const dz=$('dropzone'), fi=$('fileInput');
+const mappingCard=$('mappingCard'), toolbar=$('toolbar');
+const tblWrap=$('tblWrap'), tbody=$('tbody');
+const dlBtn=$('dlBtn'), searchAllBtn=$('searchAllBtn');
+const stopBtn=$('stopBtn'), resetBtn=$('resetBtn'), addBtn=$('addBtn');
+const warn=$('warn'), progWrap=$('progWrap'), progBar=$('progBar');
+const aiStatus=$('aiStatus'), aiTxt=$('aiStatusTxt');
+const trackBadge=$('trackBadge'), bottom=$('bottom');
+
+// ─── File ─────────────────────────────────────────────────────────────────────
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => e.target.files[0] && load(e.target.files[0]));
+
+function load(file) {
+  const r = new FileReader();
+  r.onload = e => parse(e.target.result.replace(/^﻿/,''));
+  r.readAsText(file, 'UTF-8');
+}
+
+function parse(text) {
+  const lines = text.split(/?
+/).filter(l => l.trim());
+  if (lines.length < 2) { alert('File non valido o vuoto.'); return; }
+  cols = splitCSV(lines[0]);
+  rawRows = lines.slice(1).map(l => {
+    const c = splitCSV(l), row = {};
+    cols.forEach((k,i) => row[k] = (c[i]||'').trim());
+    return row;
+  }).filter(r => Object.values(r).some(v => v));
+  if (!rawRows.length) { alert('Nessuna traccia trovata.'); return; }
+  setupMapping();
+  step(2);
+}
+
+// Split CSV line respecting quoted fields
+function splitCSV(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) {
+      result.push(cur.trim()); cur = '';
+    } else { cur += ch; }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+// ─── Mapping ──────────────────────────────────────────────────────────────────
+const FALLBACK = {
+  mapTitle:       ['name','title','song name','track','Song Name','Title','Titolo'],
+  mapAutore:      ['author','autore','lyricist','Composer'],
+  mapCompositore: ['composer','compositore','Author'],
+  mapPerformer:   ['artist','artista','performer','Artist','Artista'],
+};
+
+function setupMapping() {
+  Object.keys(FALLBACK).forEach(id => {
+    const sel = $(id);
+    sel.innerHTML = '<option value="">— nessuno —</option>';
+    cols.forEach(c => { const o=document.createElement('option'); o.value=c; o.textContent=c; sel.appendChild(o); });
+    for (const fb of FALLBACK[id]) {
+      const f = cols.find(c => c.toLowerCase().includes(fb.toLowerCase()));
+      if (f) { sel.value=f; break; }
+    }
+    sel.addEventListener('change', rebuild);
+  });
+  mappingCard.classList.add('visible');
+  rebuild();
+}
+
+function rebuild() {
+  const g = id => $(id).value;
+  tracks = rawRows.map(row => ({
+    id: uid++,
+    titolo:      row[g('mapTitle')]       || '',
+    autore:      row[g('mapAutore')]      || '',
+    compositore: row[g('mapCompositore')] || '',
+    performer:   row[g('mapPerformer')]   || '',
+    _autSrc: 'original',
+  }));
+  renderTable();
+  updateUI();
+}
+
+// ─── Table ────────────────────────────────────────────────────────────────────
+function renderTable() {
+  tbody.innerHTML = '';
+  tracks.forEach(t => tbody.appendChild(makeRow(t)));
+  tblWrap.style.display = 'block';
+  toolbar.classList.add('on');
+  bottom.classList.add('on');
+  step(3);
+  checkWarn();
+}
+
+function makeRow(t) {
+  const tr = document.createElement('tr');
+  tr.id = 'r' + t.id;
+  const sug = t._autSrc === 'suggested' ? ' suggested' : '';
+
+  tr.innerHTML = `
+    <td class="c-num">${tracks.indexOf(t)+1}</td>
+    <td><input class="ci" data-id="${t.id}" data-f="titolo"      value="${ea(t.titolo)}"      placeholder="titolo…"></td>
+    <td><input class="ci${sug}" data-id="${t.id}" data-f="autore"      value="${ea(t.autore)}"      placeholder="autore…"></td>
+    <td><input class="ci${sug}" data-id="${t.id}" data-f="compositore" value="${ea(t.compositore)}" placeholder="compositore…"></td>
+    <td><input class="ci" data-id="${t.id}" data-f="performer"   value="${ea(t.performer)}"   placeholder="performer…"></td>
+    <td class="c-act"><button class="ab" data-id="${t.id}" title="Cerca autore/compositore">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="5" cy="5" r="3.5" stroke="currentColor" stroke-width="1.3"/><path d="M7.5 7.5L10 10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    </button></td>
+    <td class="c-act"><button class="gb" data-id="${t.id}" title="Apri Google">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M21.8 10.2H12v3.6h5.6c-.5 2.5-2.7 4.4-5.6 4.4-3.3 0-6-2.7-6-6s2.7-6 6-6c1.5 0 2.9.6 3.9 1.5l2.6-2.6C17 3.5 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.3-.2-2z" fill="currentColor"/></svg>
+    </button></td>
+    <td class="c-act"><button class="rb del-btn" data-id="${t.id}" title="Rimuovi">
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M2 2l7 7M9 2l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    </button></td>`;
+
+  tr.querySelectorAll('.ci').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const t = tracks.find(t => t.id === +inp.dataset.id); if (!t) return;
+      t[inp.dataset.f] = inp.value;
+      if (['autore','compositore','performer','titolo'].includes(inp.dataset.f)) {
+        t._autSrc = 'manual'; inp.classList.remove('suggested');
+      }
+    });
+    // Sanitize forbidden symbols on blur
+    if (['autore','compositore','performer','titolo'].includes(inp.dataset.f)) {
+      inp.addEventListener('blur', () => {
+        const t = tracks.find(t => t.id === +inp.dataset.id); if (!t) return;
+        const clean = sanitizeName(inp.value);
+        if (clean !== inp.value) { inp.value = clean; t[inp.dataset.f] = clean; }
+        checkWarn();
+      });
+    }
+  });
+
+  tr.querySelector('.ab').addEventListener('click', function() { searchOne(+this.dataset.id, this); });
+
+  tr.querySelector('.gb').addEventListener('click', function() {
+    const t = tracks.find(t => t.id === +this.dataset.id); if (!t) return;
+    const q = encodeURIComponent(`${t.titolo} ${t.performer} autore compositore`);
+    window.open(`https://www.google.com/search?q=${q}`, '_blank');
+  });
+
+  tr.querySelector('.del-btn').addEventListener('click', function() {
+    tracks = tracks.filter(t => t.id !== +this.dataset.id);
+    tr.remove(); renumber(); updateUI();
+  });
+
+  return tr;
+}
+
+function refreshRow(t) {
+  const tr = $('r'+t.id); if (!tr) return;
+  // Sanitize AI-filled values
+  if (t._autSrc === 'suggested') sanitizeTrack(t);
+  const sug = t._autSrc === 'suggested';
+  ['titolo','autore','compositore','performer'].forEach(f => {
+    const inp = tr.querySelector(`[data-f="${f}"]`); if (!inp) return;
+    inp.value = t[f] || '';
+    if (f === 'autore' || f === 'compositore') inp.classList.toggle('suggested', sug);
+  });
+}
+
+function renumber() {
+  [...tbody.querySelectorAll('tr')].forEach((tr,i) => {
+    const td = tr.querySelector('.c-num'); if (td) td.textContent = i+1;
+  });
+}
+
+// ─── MusicBrainz ──────────────────────────────────────────────────────────────
+async function fetchMusicInfo(title, performer) {
+  try {
+    const q = encodeURIComponent(`recording:"${title}" AND artist:"${performer}"`);
+    const res = await fetch(`https://musicbrainz.org/ws/2/recording?query=${q}&limit=1&fmt=json`,
+      { headers: { 'Accept':'application/json', 'User-Agent':'SIAEBorderoTool/3.2 (djtool@example.com)' }});
+    if (res.ok) {
+      const data = await res.json();
+      const rec = data.recordings?.[0];
+      if (rec) {
+        const artistName = rec['artist-credit']?.[0]?.artist?.name || performer;
+        await sleep(300);
+        const wRes = await fetch(`https://musicbrainz.org/ws/2/recording/${rec.id}?inc=artist-credits+work-rels&fmt=json`,
+          { headers: { 'Accept':'application/json', 'User-Agent':'SIAEBorderoTool/3.2 (djtool@example.com)' }});
+        if (wRes.ok) {
+          const wData = await wRes.json();
+          const workRel = wData.relations?.find(r => r['target-type'] === 'work');
+          if (workRel?.work?.id) {
+            await sleep(300);
+            const wkRes = await fetch(`https://musicbrainz.org/ws/2/work/${workRel.work.id}?inc=artist-rels&fmt=json`,
+              { headers: { 'Accept':'application/json', 'User-Agent':'SIAEBorderoTool/3.2 (djtool@example.com)' }});
+            if (wkRes.ok) {
+              const wkData = await wkRes.json();
+              const composers = wkData.relations?.filter(r => r.type==='composer').map(r=>r.artist?.name)||[];
+              const writers   = wkData.relations?.filter(r => r.type==='lyricist'||r.type==='writer').map(r=>r.artist?.name)||[];
+              const all       = wkData.relations?.filter(r => ['composer','lyricist','writer'].includes(r.type)).map(r=>r.artist?.name)||[];
+              if (all.length) return {
+                autore:      writers[0] || all[0] || artistName,
+                compositore: composers[0] || all[0] || artistName,
+              };
+            }
+          }
+        }
+        return { autore: artistName, compositore: artistName };
+      }
+    }
+  } catch(e) { /* network error */ }
+  return { autore: performer, compositore: performer };
+}
+
+async function searchOne(id, btn) {
+  const t = tracks.find(t => t.id === id); if (!t) return;
+  btn.classList.add('spin'); btn.disabled = true;
+  const r = await fetchMusicInfo(t.titolo, t.performer);
+  if (r && t._autSrc !== 'manual') {
+    if (!t.autore || t._autSrc === 'suggested')      t.autore      = r.autore      || t.performer;
+    if (!t.compositore || t._autSrc === 'suggested') t.compositore = r.compositore || t.performer;
+    t._autSrc = 'suggested';
+    refreshRow(t);
+  }
+  btn.classList.remove('spin'); btn.classList.add('ok');
+  btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3.5 3.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+  btn.disabled = false;
+  checkWarn();
+}
+
+async function searchAll() {
+  stopReq = false;
+  searchAllBtn.disabled = true; stopBtn.style.display = 'inline-flex';
+  progWrap.classList.add('on'); aiStatus.classList.add('on');
+  const total = tracks.length; let done = 0;
+  for (const t of [...tracks]) {
+    if (stopReq) break;
+    aiTxt.textContent = `${done+1}/${total} — "${t.titolo || t.performer}"`;
+    progBar.style.width = (done/total*100) + '%';
+    const btn = document.querySelector(`.ab[data-id="${t.id}"]`);
+    if (btn) { btn.classList.add('spin'); btn.disabled = true; }
+    if (t._autSrc !== 'manual') {
+      const r = await fetchMusicInfo(t.titolo, t.performer);
+      if (r) {
+        if (!t.autore || t._autSrc === 'suggested')      t.autore      = r.autore      || t.performer;
+        if (!t.compositore || t._autSrc === 'suggested') t.compositore = r.compositore || t.performer;
+        t._autSrc = 'suggested';
+        refreshRow(t);
+      }
+    }
+    if (btn) { btn.classList.remove('spin'); btn.classList.add('ok'); btn.disabled = false; btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3.5 3.5L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`; }
+    done++;
+    await sleep(400);
+  }
+  progBar.style.width = '100%';
+  aiTxt.textContent = `✓ ${done} tracce elaborate.`;
+  setTimeout(() => { progWrap.classList.remove('on'); aiStatus.classList.remove('on'); }, 3500);
+  searchAllBtn.disabled = false; stopBtn.style.display = 'none';
+  checkWarn();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ─── Download ─────────────────────────────────────────────────────────────────
+dlBtn.addEventListener('click', () => {
+  // Sanitize all name fields before export
+  tracks.forEach(sanitizeTrack);
+  const hdr = ['Titolo','Autore','Compositore','Performer','Durata'];
+  const rows = [hdr, ...tracks.map(t => [t.titolo, t.autore, t.compositore, t.performer, ''])];
+  const csv = rows.map(r => r.map(c => {
+    const s = String(c||'').replace(/"/g,'""');
+    return s.includes(',')||s.includes('"')||s.includes('\n') ? `"${s}"` : s;
+  }).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'bordero_siae_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('CSV scaricato! Pronto per mioBorderò ✓');
+});
+
+addBtn.addEventListener('click', () => {
+  const t = {id:uid++,titolo:'',autore:'',compositore:'',performer:'',_autSrc:'manual'};
+  tracks.push(t); tbody.appendChild(makeRow(t)); renumber(); updateUI();
+  document.querySelector(`[data-id="${t.id}"][data-f="titolo"]`)?.focus();
+});
+
+searchAllBtn.addEventListener('click', searchAll);
+stopBtn.addEventListener('click', () => { stopReq=true; stopBtn.style.display='none'; });
+resetBtn.addEventListener('click', () => {
+  tracks=[]; rawRows=[]; cols=[]; uid=0; tbody.innerHTML='';
+  mappingCard.classList.remove('visible');
+  toolbar.classList.remove('on'); tblWrap.style.display='none'; bottom.classList.remove('on');
+  warn.classList.remove('on'); progWrap.classList.remove('on'); aiStatus.classList.remove('on');
+  dlBtn.disabled=true; searchAllBtn.disabled=true; fi.value='';
+  step(1);
+});
+
+function updateUI() {
+  trackBadge.textContent = tracks.length + ' tracce';
+  dlBtn.disabled = !tracks.length;
+  searchAllBtn.disabled = !tracks.length;
+  checkWarn();
+}
+function checkWarn() {
+  const miss = tracks.filter(t => !t.autore && !t.compositore).length;
+  warn.classList.toggle('on', miss > tracks.length * 0.3 && tracks.length > 0);
+
+  // Rows where autore, compositore AND performer are all empty
+  const emptyRows = tracks
+    .map((t, i) => ({ num: i+1, t }))
+    .filter(({ t }) => !t.autore.trim() && !t.compositore.trim() && !t.performer.trim());
+
+  const we = document.getElementById('warnEmpty');
+  if (emptyRows.length > 0) {
+    const nums = emptyRows.map(r => r.num).join(', ');
+    we.innerHTML = `⛔ Le righe <strong>${nums}</strong> non hanno Autore, Compositore né Performer — almeno uno è obbligatorio. Compila questi campi prima di scaricare il CSV.`;
+    we.classList.add('on');
+    dlBtn.disabled = true;
+  } else {
+    we.classList.remove('on');
+    dlBtn.disabled = !tracks.length;
+  }
+}
+function step(n) {
+  document.querySelectorAll('.step').forEach((s,i) => s.classList.toggle('active', i+1 <= n));
+}
+// Strip forbidden symbols from name fields (& , ; : | / \ etc)
+function sanitizeName(s) {
+  if (!s) return '';
+  return s.replace(/[&,;:|/\\()\[\]{}<>]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+// Sanitize a track's name fields in-place and update DOM inputs
+function sanitizeTrack(t) {
+  ['titolo','autore','compositore','performer'].forEach(f => {
+    t[f] = sanitizeName(t[f]);
+    const inp = document.querySelector(`[data-id="${t.id}"][data-f="${f}"]`);
+    if (inp) inp.value = t[f];
+  });
+}
+
+function ea(s) { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function toast(msg) {
+  $('toastMsg').textContent = msg;
+  const t=$('toast'); t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+</script>
+</body>
+</html>
